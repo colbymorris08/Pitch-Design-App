@@ -275,38 +275,78 @@ function collectExisting() {
   return out;
 }
 
+function gradeLabel(source) {
+  if (!source) return "Colby's Stuff+ Model";
+  const s = String(source).toLowerCase();
+  if (s.includes("knct") || s.includes("xgb") || s.includes("stuff")) return "Colby's Stuff+ Model";
+  if (s.includes("cluster") || s.includes("savant")) return "cluster Savant RV/100";
+  if (s.includes("guardrail") || s.includes("tree")) return "coaching guardrail";
+  return "Colby's Stuff+ Model";
+}
+
 function drawMap(fbHb, fbIvb, existing, recs) {
   const canvas = document.getElementById("map");
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
+  const pad = 36;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#0b1117";
+  // Matplotlib-style white plot (matches Streamlit st.pyplot)
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
-  const toX = (hb) => ((hb + 20) / 40) * W;
-  const toY = (ivb) => H - ((ivb + 20) / 40) * H;
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  const toX = (hb) => pad + ((hb + 20) / 40) * (W - 2 * pad);
+  const toY = (ivb) => H - pad - ((ivb + 20) / 40) * (H - 2 * pad);
+
+  ctx.strokeStyle = "#b0b0b0";
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(0, toY(0));
-  ctx.lineTo(W, toY(0));
-  ctx.moveTo(toX(0), 0);
-  ctx.lineTo(toX(0), H);
+  ctx.moveTo(pad, toY(0));
+  ctx.lineTo(W - pad, toY(0));
+  ctx.moveTo(toX(0), pad);
+  ctx.lineTo(toX(0), H - pad);
   ctx.stroke();
-  // FB
-  ctx.fillStyle = "#f0a202";
+
+  ctx.strokeStyle = "#222222";
+  ctx.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad);
+
+  ctx.fillStyle = "#222222";
+  ctx.font = "12px 'Source Sans 3', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Horizontal Break (in, +arm)", W / 2, H - 10);
+  ctx.save();
+  ctx.translate(12, H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Induced Vertical Break (in)", 0, 0);
+  ctx.restore();
+
+  // Fastball — red star like Streamlit matplotlib
+  const fx = toX(fbHb);
+  const fy = toY(fbIvb);
+  ctx.fillStyle = "#d62728";
   ctx.beginPath();
-  ctx.arc(toX(fbHb), toY(fbIvb), 7, 0, Math.PI * 2);
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 10 : 4;
+    const a = (-Math.PI / 2) + (i * Math.PI) / 5;
+    const x = fx + Math.cos(a) * r;
+    const y = fy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
   ctx.fill();
-  existing.forEach((p) => {
-    ctx.fillStyle = "#7ec8ff";
+
+  const palette = ["#1f77b4", "#ff7f0e", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f"];
+  existing.forEach((p, i) => {
+    ctx.fillStyle = palette[i % palette.length];
     ctx.beginPath();
-    ctx.arc(toX(p.hb), toY(p.ivb), 5, 0, Math.PI * 2);
+    ctx.arc(toX(p.hb), toY(p.ivb), 5.5, 0, Math.PI * 2);
     ctx.fill();
   });
   (recs || []).forEach((r) => {
     if (r.target_hb == null) return;
-    ctx.strokeStyle = "#3dd68c";
-    ctx.strokeRect(toX(r.target_hb) - 6, toY(r.target_ivb) - 6, 12, 12);
+    ctx.strokeStyle = "#2ca02c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(toX(r.target_hb) - 7, toY(r.target_ivb) - 7, 14, 14);
   });
 }
 
@@ -324,7 +364,9 @@ function render(result) {
     .join("");
 
   const warnEl = document.getElementById("warnings");
-  warnEl.innerHTML = result.warnings.map((w) => `<div class="warn">⚠ ${w}</div>`).join("");
+  warnEl.innerHTML = result.warnings
+    .map((w) => `<div class="card warning">⚠️ ${w}</div>`)
+    .join("");
 
   const gradeEl = document.getElementById("grades");
   if (!result.grades.length) gradeEl.innerHTML = `<p class="empty">No existing offspeed entered.</p>`;
@@ -332,30 +374,35 @@ function render(result) {
     gradeEl.innerHTML = result.grades
       .map(
         (g) => `<div class="card"><h3>${g.name}</h3>
-        <div class="meta">${g.velo} mph · IVB ${g.ivb} · HB ${g.hb} · grade <span class="rv">${(g.rv100 ?? 0).toFixed(2)}</span> (${g.source})</div></div>`
+        <div class="meta">${g.velo} mph · IVB ${g.ivb} · HB ${g.hb} · grade <span class="rv">${(g.rv100 ?? 0).toFixed(2)}</span> (${gradeLabel(g.source)})</div></div>`
       )
       .join("");
   }
 
   const recEl = document.getElementById("recs");
-  if (!result.recommendations.length) recEl.innerHTML = `<p class="empty">No recommendations under current guardrails.</p>`;
-  else {
+  if (!result.recommendations.length) {
+    recEl.innerHTML = `<div class="card info">No recommendations under current inputs/guardrails.</div>`;
+  } else {
     recEl.innerHTML = result.recommendations
       .map((r, i) => {
-        const comps = (r.comps || []).map((c) => `<li>${c.name} — ${c.velo} mph, ${c.ivb} IVB, ${c.hb} HB (RV/100 ${c.rv100})</li>`).join("");
+        const comps = (r.comps || [])
+          .map((c) => `<li>${c.name} — ${c.velo} mph, ${c.ivb} IVB, ${c.hb} HB (RV/100 ${c.rv100})</li>`)
+          .join("");
         const tgt =
           r.target_ivb != null
-            ? `Target: ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]`
+            ? `<div class="meta"><strong>Target:</strong> ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]</div>`
             : "";
         const rv =
           r.savant_rv100 != null
-            ? `<span class="rv">Savant RV/100 ${r.savant_rv100}</span>${r.rv100 != null ? ` · grade ${r.rv100}` : ""}`
-            : "";
-        return `<div class="card"><h3>${i + 1}. ${r.action.toUpperCase()} · ${r.pitch}</h3>
-          <div class="meta">${rv} · ${r.source || ""}</div>
-          <p class="why">${r.why || ""}</p>
-          <div class="meta">Grip: ${r.grip || ""}</div>
-          <div class="meta">${tgt}</div>
+            ? `<div class="meta"><strong>Savant RV/100:</strong> ${r.savant_rv100}${r.rv100 != null ? ` · <strong>Grade:</strong> ${r.rv100}` : ""} (${gradeLabel(r.source)})</div>`
+            : r.rv100 != null
+              ? `<div class="meta"><strong>Grade:</strong> ${r.rv100} (${gradeLabel(r.source)})</div>`
+              : "";
+        return `<div class="card success"><h3>${i + 1}. ${r.action.toUpperCase()} · ${r.pitch}</h3>
+          ${rv}
+          <p class="why"><strong>Why:</strong> ${r.why || ""}</p>
+          <div class="meta">💡 <strong>Suggested Grip:</strong> ${r.grip || ""}</div>
+          ${tgt}
           ${comps ? `<ul>${comps}</ul>` : ""}
         </div>`;
       })
@@ -421,5 +468,5 @@ async function boot() {
 }
 
 boot().catch((e) => {
-  document.getElementById("recs").innerHTML = `<p class="warn">Failed to load clusters: ${e}</p>`;
+  document.getElementById("recs").innerHTML = `<div class="card warning">Failed to load clusters: ${e}</div>`;
 });
