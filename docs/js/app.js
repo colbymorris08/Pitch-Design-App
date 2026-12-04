@@ -1,0 +1,425 @@
+/* Pitch Design Automation — static cluster recommender (GH Pages) */
+
+const PITCH_TYPES = ["Slider", "Sweeper", "Changeup", "Splitter", "Cutter", "Curveball"];
+const NAME_TO_CODE = {
+  "Four-Seam": "FF",
+  "Two-Seam": "SI",
+  Slider: "SL",
+  Sweeper: "ST",
+  Changeup: "CH",
+  Splitter: "FS",
+  Cutter: "FC",
+  Curveball: "CU",
+  "Gyro Slider": "SL",
+};
+const CODE_TO_DISPLAY = {
+  FF: "Four-Seam",
+  SI: "Sinker / Two-Seam",
+  FT: "Two-Seam",
+  FC: "Cutter",
+  SL: "Slider",
+  ST: "Sweeper",
+  SV: "Slurve",
+  CH: "Changeup",
+  FS: "Splitter",
+  CU: "Curveball",
+  KC: "Knuckle Curve",
+};
+const GRIPS = {
+  "Four-Seam Fastball": "Traditional four-seam grip; fingers across seams and parallel",
+  "Two-Seam Fastball": "Two-seam grip with fingers along the seams (parallel)",
+  Sweeper: "Yankees Whirly or fingers inside horseshoe",
+  Slider: "Spike grip or two-seam orientation with neutral wrist",
+  Changeup: "Two-seam changeup grip or circle grip",
+  Splitter: "Fork grip over two-seam or four-seam",
+  Curveball: "Spike grip, stay supinated",
+  Cutter: "Offset four-seam or two-seam; middle finger pressure",
+};
+const FB_FAMILY = new Set(["FF", "SI", "FT", "FA"]);
+
+let CLUSTER_DATA = null;
+
+function projectVaa(releaseHeight, extension, plateZ = 2.5) {
+  const dy = Math.max(60.5 - extension - 17 / 12, 0.25);
+  const dz = plateZ - releaseHeight;
+  return (Math.atan2(dz, dy) * 180) / Math.PI;
+}
+
+function classifyVaa(fbIvb, releaseHeight) {
+  if (
+    (fbIvb > 12 && releaseHeight < 5.0) ||
+    (fbIvb > 14 && releaseHeight < 5.5) ||
+    (fbIvb > 17 && releaseHeight >= 5.5 && releaseHeight <= 6.1) ||
+    (fbIvb > 19 && releaseHeight > 6.1)
+  )
+    return "High";
+  return "Low";
+}
+
+function euclid(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2;
+  return Math.sqrt(s);
+}
+
+function shapeExists(existing, hb, ivb, tol = 3) {
+  return existing.some((p) => Math.abs(p.hb - hb) <= tol && Math.abs(p.ivb - ivb) <= tol);
+}
+
+function recommend(inputs) {
+  const {
+    handedness,
+    level,
+    role,
+    command,
+    releaseHeight,
+    extension,
+    fbVelocity,
+    fbSpinEff,
+    fbType,
+    fbIvb,
+    fbHb,
+    existing,
+  } = inputs;
+
+  const byType = CLUSTER_DATA.clusters_by_type;
+  const ssw = fbSpinEff > 60 && fbSpinEff < 87 ? "Yes" : "No";
+  const vaaClass = classifyVaa(fbIvb, releaseHeight);
+  const armAction = fbSpinEff >= 87 ? "Pronator" : "Supinator";
+  const projectedVaa = projectVaa(releaseHeight, extension);
+  let fbCode = NAME_TO_CODE[fbType] || "FF";
+
+  const fbCandidates = [];
+  for (const code of ["FF", "SI", "FT", "FA", fbCode]) {
+    for (const c of byType[code] || []) fbCandidates.push(c);
+  }
+  const nearestFb = fbCandidates.length
+    ? fbCandidates.reduce((best, c) => {
+        const d = euclid(
+          [
+            (fbIvb - c.mean_ivb) / 3,
+            (fbHb - -c.mean_hb) / 3, // pitcher-view vs −Savant
+            (projectedVaa - c.mean_vaa) / 1,
+            (fbVelocity - c.mean_velo) / 8,
+          ],
+          [0, 0, 0, 0]
+        );
+        return !best || d < best.d ? { c, d } : best;
+      }, null).c
+    : null;
+  const fbGroup = nearestFb ? nearestFb.fb_group_id : "FB0";
+
+  const grades = existing.map((p) => {
+    const code = NAME_TO_CODE[p.name];
+    const hbCorpus = -p.hb;
+    let nearest = null;
+    if (code && byType[code]) {
+      nearest = byType[code].reduce((best, c) => {
+        const d = euclid([p.ivb, hbCorpus, p.velo || 85], [c.mean_ivb, c.mean_hb, c.mean_velo]);
+        return !best || d < best.d ? { c, d } : best;
+      }, null).c;
+    }
+    if (nearest) {
+      return {
+        ...p,
+        rv100: nearest.knct_rv100 != null ? nearest.knct_rv100 : nearest.rv100,
+        savant_rv100: nearest.rv100,
+        source: nearest.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
+        cluster_id: nearest.cluster_id,
+      };
+    }
+    return { ...p, rv100: 0, source: "none" };
+  });
+  const worst = [...grades].sort((a, b) => a.rv100 - b.rv100).slice(0, 1);
+
+  const compatible = [];
+  for (const [code, clist] of Object.entries(byType)) {
+    if (FB_FAMILY.has(code)) continue;
+    for (const c of clist) {
+      const compat = c.compatible_fb_groups || [];
+      if (!compat.length || compat.includes(fbGroup) || c.fb_group_id === fbGroup) compatible.push(c);
+    }
+  }
+
+  const has = Object.fromEntries(existing.map((p) => [p.name, true]));
+  const recs = [];
+
+  if (fbType === "Two-Seam" && releaseHeight < 5.5 && fbSpinEff > 70) {
+    recs.push({
+      action: "add",
+      pitch: "Four-Seam Fastball",
+      why: "Low release height + sufficient spin efficiency → potential High VAA four-seam",
+      grip: GRIPS["Four-Seam Fastball"],
+      source: "guardrail_tree",
+      savant_rv100: null,
+      rv100: null,
+    });
+  }
+  if (ssw === "Yes" && fbType === "Four-Seam") {
+    recs.push({
+      action: "add",
+      pitch: "Two-Seam Fastball",
+      why: "Spin efficiency suggests seam-shifted wake potential",
+      grip: GRIPS["Two-Seam Fastball"],
+      source: "guardrail_tree",
+      savant_rv100: null,
+      rv100: null,
+    });
+  }
+
+  const seen = new Set();
+  for (const c of compatible) {
+    if (seen.has(c.cluster_id)) continue;
+    seen.add(c.cluster_id);
+    const code = c.pitch_type;
+    const display = CODE_TO_DISPLAY[code] || code;
+    if (code === "CH" && has.Splitter) continue;
+    if (code === "FS" && has.Changeup) continue;
+    if (code === "FS" && command === "Poor") continue;
+
+    const hbOut = -c.mean_hb;
+    const ivbOut = c.mean_ivb;
+    const veloOut = c.mean_velo;
+    if (shapeExists(existing, hbOut, ivbOut)) continue;
+
+    const already = existing.find((p) => NAME_TO_CODE[p.name] === code);
+    const savantRv = c.rv100;
+    const gradeRv = c.knct_rv100 != null ? c.knct_rv100 : savantRv;
+    const band = 1.5;
+    const why = [
+      `Matched to positive-RV ${code} cluster ${c.cluster_id} (FB group ${fbGroup})`,
+      `Savant RV/100=${savantRv.toFixed(2)}`,
+      `3″ band: IVB ${ivbOut.toFixed(1)}±${band}, HB ${hbOut.toFixed(1)}±${band}`,
+      `VAA band ~${c.mean_vaa.toFixed(2)}° ± 0.5°`,
+    ];
+    if (armAction === "Pronator" && ["ST", "FS", "SL"].includes(code)) why.push("Fits pronator arm-action guardrail");
+    if (armAction === "Supinator" && ["FC", "ST", "CU"].includes(code)) why.push("Fits supinator arm-action guardrail");
+
+    recs.push({
+      action: already ? "reshape" : "add",
+      pitch: display,
+      code,
+      why: why.join(" · "),
+      grip: GRIPS[display] || "See pitching coach",
+      target_ivb: +ivbOut.toFixed(1),
+      target_hb: +hbOut.toFixed(1),
+      target_velo: +veloOut.toFixed(1),
+      rv100: +gradeRv.toFixed(2),
+      savant_rv100: +savantRv.toFixed(2),
+      band_ivb: [+(ivbOut - band).toFixed(1), +(ivbOut + band).toFixed(1)],
+      band_hb: [+(hbOut - band).toFixed(1), +(hbOut + band).toFixed(1)],
+      comps: (c.comps || []).slice(0, 3),
+      source: c.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
+      cluster_id: c.cluster_id,
+    });
+  }
+
+  recs.sort((a, b) => {
+    let sa = -(a.savant_rv100 ?? a.rv100 ?? 0);
+    let sb = -(b.savant_rv100 ?? b.rv100 ?? 0);
+    if (role === "Reliever" && (a.pitch || "").includes("Slider")) sa -= 5;
+    if (role === "Reliever" && (b.pitch || "").includes("Slider")) sb -= 5;
+    return sa - sb;
+  });
+
+  // Diversify: best per pitch code, then fill to 5
+  const diversified = [];
+  const seenCodes = new Set();
+  for (const r of recs) {
+    const code = r.code || r.pitch;
+    if (seenCodes.has(code) && r.source !== "guardrail_tree") continue;
+    seenCodes.add(code);
+    diversified.push(r);
+    if (diversified.length >= 5) break;
+  }
+  for (const r of recs) {
+    if (diversified.length >= 5) break;
+    if (!diversified.includes(r)) diversified.push(r);
+  }
+
+  const warnings = [];
+  for (const p of existing) {
+    if (p.name === "Slider" && Math.abs(p.hb) > 10) warnings.push(`Slider HB ${p.hb}" → reclassify to Sweeper (|HB|>10).`);
+    if (p.name === "Sweeper" && p.ivb < -10) warnings.push(`Sweeper IVB ${p.ivb}" → reclassify to Curveball (IVB<-10).`);
+  }
+
+  return {
+    traits: { ssw, vaaClass, projectedVaa: +projectedVaa.toFixed(2), armAction, fbCode, fbGroup, nearestFb: nearestFb?.cluster_id },
+    grades,
+    worst,
+    recommendations: diversified,
+    warnings,
+    meta: CLUSTER_DATA.meta,
+  };
+}
+
+function val(id) {
+  return document.getElementById(id).value;
+}
+function num(id) {
+  return parseFloat(val(id));
+}
+
+function collectExisting() {
+  const out = [];
+  for (const name of PITCH_TYPES) {
+    const on = document.getElementById(`has_${name}`)?.checked;
+    if (!on) continue;
+    out.push({
+      name,
+      hb: num(`hb_${name}`),
+      ivb: num(`ivb_${name}`),
+      velo: num(`velo_${name}`),
+    });
+  }
+  return out;
+}
+
+function drawMap(fbHb, fbIvb, existing, recs) {
+  const canvas = document.getElementById("map");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0b1117";
+  ctx.fillRect(0, 0, W, H);
+  const toX = (hb) => ((hb + 20) / 40) * W;
+  const toY = (ivb) => H - ((ivb + 20) / 40) * H;
+  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  ctx.beginPath();
+  ctx.moveTo(0, toY(0));
+  ctx.lineTo(W, toY(0));
+  ctx.moveTo(toX(0), 0);
+  ctx.lineTo(toX(0), H);
+  ctx.stroke();
+  // FB
+  ctx.fillStyle = "#f0a202";
+  ctx.beginPath();
+  ctx.arc(toX(fbHb), toY(fbIvb), 7, 0, Math.PI * 2);
+  ctx.fill();
+  existing.forEach((p) => {
+    ctx.fillStyle = "#7ec8ff";
+    ctx.beginPath();
+    ctx.arc(toX(p.hb), toY(p.ivb), 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  (recs || []).forEach((r) => {
+    if (r.target_hb == null) return;
+    ctx.strokeStyle = "#3dd68c";
+    ctx.strokeRect(toX(r.target_hb) - 6, toY(r.target_ivb) - 6, 12, 12);
+  });
+}
+
+function render(result) {
+  const t = result.traits;
+  document.getElementById("traits").innerHTML = [
+    ["Arm", t.armAction],
+    ["VAA class", t.vaaClass],
+    ["Proj VAA", `${t.projectedVaa}°`],
+    ["SSW", t.ssw],
+    ["FB group", t.fbGroup],
+    ["FB cluster", t.nearestFb || "—"],
+  ]
+    .map(([k, v]) => `<span class="chip"><strong>${k}</strong> ${v}</span>`)
+    .join("");
+
+  const warnEl = document.getElementById("warnings");
+  warnEl.innerHTML = result.warnings.map((w) => `<div class="warn">⚠ ${w}</div>`).join("");
+
+  const gradeEl = document.getElementById("grades");
+  if (!result.grades.length) gradeEl.innerHTML = `<p class="empty">No existing offspeed entered.</p>`;
+  else {
+    gradeEl.innerHTML = result.grades
+      .map(
+        (g) => `<div class="card"><h3>${g.name}</h3>
+        <div class="meta">${g.velo} mph · IVB ${g.ivb} · HB ${g.hb} · grade <span class="rv">${(g.rv100 ?? 0).toFixed(2)}</span> (${g.source})</div></div>`
+      )
+      .join("");
+  }
+
+  const recEl = document.getElementById("recs");
+  if (!result.recommendations.length) recEl.innerHTML = `<p class="empty">No recommendations under current guardrails.</p>`;
+  else {
+    recEl.innerHTML = result.recommendations
+      .map((r, i) => {
+        const comps = (r.comps || []).map((c) => `<li>${c.name} — ${c.velo} mph, ${c.ivb} IVB, ${c.hb} HB (RV/100 ${c.rv100})</li>`).join("");
+        const tgt =
+          r.target_ivb != null
+            ? `Target: ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]`
+            : "";
+        const rv =
+          r.savant_rv100 != null
+            ? `<span class="rv">Savant RV/100 ${r.savant_rv100}</span>${r.rv100 != null ? ` · grade ${r.rv100}` : ""}`
+            : "";
+        return `<div class="card"><h3>${i + 1}. ${r.action.toUpperCase()} · ${r.pitch}</h3>
+          <div class="meta">${rv} · ${r.source || ""}</div>
+          <p class="why">${r.why || ""}</p>
+          <div class="meta">Grip: ${r.grip || ""}</div>
+          <div class="meta">${tgt}</div>
+          ${comps ? `<ul>${comps}</ul>` : ""}
+        </div>`;
+      })
+      .join("");
+  }
+
+  const inputs = readInputs();
+  drawMap(inputs.fbHb, inputs.fbIvb, inputs.existing, result.recommendations);
+}
+
+function readInputs() {
+  return {
+    handedness: val("handedness"),
+    level: val("level"),
+    role: val("role"),
+    command: val("command"),
+    releaseHeight: num("release_height"),
+    extension: num("extension"),
+    fbVelocity: num("fb_velocity"),
+    fbSpinEff: num("fb_spin_eff"),
+    fbType: val("fb_type"),
+    fbIvb: num("fb_ivb"),
+    fbHb: num("fb_hb"),
+    existing: collectExisting(),
+  };
+}
+
+function run() {
+  if (!CLUSTER_DATA) return;
+  render(recommend(readInputs()));
+}
+
+function buildPitchControls() {
+  const host = document.getElementById("arsenal");
+  host.innerHTML = PITCH_TYPES.map(
+    (name) => `<details class="pitch-block">
+      <summary><label style="display:inline"><input type="checkbox" id="has_${name}"/> Has ${name}</label></summary>
+      <div class="row2">
+        <div><label>HB (in, +arm)</label><input type="number" id="hb_${name}" value="${name === "Slider" ? -6 : name === "Changeup" ? 12 : 0}" step="0.5"/></div>
+        <div><label>IVB (in)</label><input type="number" id="ivb_${name}" value="${name === "Curveball" ? -12 : 4}" step="0.5"/></div>
+      </div>
+      <label>Velo</label><input type="number" id="velo_${name}" value="84" step="0.5"/>
+    </details>`
+  ).join("");
+}
+
+async function boot() {
+  buildPitchControls();
+  const res = await fetch("data/clusters.json");
+  CLUSTER_DATA = await res.json();
+  const m = CLUSTER_DATA.meta || {};
+  document.getElementById("param-card").innerHTML = `
+    <strong>Confirmed parameters</strong><br/>
+    Season: <code>${m.season}</code> · ${m.source}<br/>
+    RV filter: <code>${m.rv_definition}</code><br/>
+    Features: <code>${(m.cluster_features || []).join(", ")}</code><br/>
+    Bands: <code>${m.band_ivb_hb_in}</code>; VAA <code>${m.band_vaa_deg}</code><br/>
+    KNCT location-independent: <code>${m.knct_location_independent}</code><br/>
+    Clusters: <code>${m.n_clusters}</code> from <code>${m.n_positive_arsenal_rows}</code> positive-RV arsenal rows
+  `;
+  document.getElementById("run").addEventListener("click", run);
+  run();
+}
+
+boot().catch((e) => {
+  document.getElementById("recs").innerHTML = `<p class="warn">Failed to load clusters: ${e}</p>`;
+});

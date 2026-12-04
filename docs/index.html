@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pitch Design Automation</title>
+    <meta
+      name="description"
+      content="Cluster-based pitch design recommendations from 2026 MLB Statcast positive-RV shapes, with KNCT Stuff+ RV grading and retained coaching guardrails."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <div class="brand">Pitch Design <em>Automation</em></div>
+        <p class="lede">
+          2026 MLB positive-RV Statcast clusters → match your fastball group → recommend top-5
+          add/reshape targets inside 3″ movement bands and ~1° VAA bands. Guardrails from the
+          original Streamlit app still apply.
+        </p>
+      </header>
+
+      <div class="layout">
+        <aside class="panel">
+          <h2>Pitcher inputs</h2>
+          <div class="row2">
+            <div>
+              <label>Handedness</label>
+              <select id="handedness"><option>RHP</option><option>LHP</option></select>
+            </div>
+            <div>
+              <label>Role</label>
+              <select id="role"><option>Starter</option><option>Reliever</option></select>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label>Level</label>
+              <select id="level">
+                <option>MLB</option><option selected>MiLB</option><option>NPB</option>
+                <option>Other Pro</option><option>College</option><option>High School</option>
+              </select>
+            </div>
+            <div>
+              <label>Command</label>
+              <select id="command"><option>Good</option><option selected>Medium</option><option>Poor</option></select>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label>Release height (ft)</label>
+              <input id="release_height" type="number" value="5.5" step="0.1" />
+            </div>
+            <div>
+              <label>Extension (ft)</label>
+              <input id="extension" type="number" value="6.5" step="0.1" />
+            </div>
+          </div>
+          <label>Fastball type</label>
+          <select id="fb_type"><option>Four-Seam</option><option>Two-Seam</option></select>
+          <div class="row2">
+            <div>
+              <label>FB velo</label>
+              <input id="fb_velocity" type="number" value="94" step="0.5" />
+            </div>
+            <div>
+              <label>FB spin eff %</label>
+              <input id="fb_spin_eff" type="number" value="90" step="1" />
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label>FB IVB (in)</label>
+              <input id="fb_ivb" type="number" value="17" step="0.5" />
+            </div>
+            <div>
+              <label>FB HB (+arm)</label>
+              <input id="fb_hb" type="number" value="6" step="0.5" />
+            </div>
+          </div>
+
+          <h2 style="margin-top:18px">Existing offspeed</h2>
+          <div id="arsenal"></div>
+          <button class="run" id="run" type="button">Run recommendations</button>
+        </aside>
+
+        <main>
+          <section class="panel">
+            <h2>Derived traits</h2>
+            <div class="traits" id="traits"></div>
+            <div id="warnings"></div>
+          </section>
+          <section class="panel" style="margin-top:14px">
+            <h2>Top 5 positive-RV changes</h2>
+            <div id="recs"></div>
+          </section>
+          <section class="panel" style="margin-top:14px">
+            <h2>Arsenal grades</h2>
+            <div id="grades"></div>
+          </section>
+          <section class="panel" style="margin-top:14px">
+            <h2>Movement map</h2>
+            <canvas id="map" width="420" height="420" aria-label="IVB vs HB map"></canvas>
+            <p class="params" id="param-card"></p>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="js/app.js"></script>
+  </body>
+</html>

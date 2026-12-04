@@ -1,141 +1,80 @@
-# ⚾ Pitch Design Automation
+# Pitch Design Automation
 
-**Pitch Design Automation** is a Streamlit-based baseball pitch recommendation tool that blends **nonlinear machine learning** with **expert-driven decision-tree baseball logic** to help pitchers, coaches, and analysts identify missing or improvable pitches in a pitcher’s arsenal.
+Cluster-based pitch design assistant for coaches and PD staff. Public site mirrors Colby’s PreFlight-style static GitHub Pages apps; Streamlit remains available for local/ML workflows.
 
-Note:
--as things stand currently, the working model is deployed in the pdcode.py file and the new additionas are tested in the test.py file to better incorporate predictive machine learning methods and MLB player examples into the model.
+## Live site
 
-This tool is designed as both:
-- 🧠 **A teaching device** for MiLB / college coaches  
-- 🛠️ **A pitch design assistant** for analysts and player development staff  
+**https://colbymorris08.github.io/pitch-design-app/**
 
----
+(Source: `/docs` on `main` — enable GitHub Pages → Deploy from branch → `/docs` if not already on.)
 
-## 🚀 What This App Does
-
-Given a pitcher’s **fastball traits** and **current offspeed arsenal**, the app:
-
-- Predicts **run value per 100 pitches (RV/100)** using a trained nonlinear ML model
-- Identifies **missing or underperforming pitch shapes**
-- Recommends **specific pitch types**, not abstract shapes
-- Provides **baseball reasoning**, **grip cues**, and **real MLB comps**
-- Visualizes the pitcher’s arsenal on an **IVB vs HB movement map**
-
----
-
-## ✅ Core Features
-
-- ✅ Uses a **nonlinear ML model** to predict run value  
-- ✅ Respects **decision-tree baseball logic** (VAA, arm action, command)  
-- ✅ Avoids recommending **duplicate movement shapes**  
-- ✅ Groups **Changeup / Splitter** correctly (never suggests both)  
-- ✅ Enforces **pitch classification constraints** (Slider vs Sweeper, etc.)  
-- ✅ Shows **MLB pitcher comps** with matching movement + velocity  
-- ✅ Provides **baseball explanations + grip cues**  
-- ✅ Fully interactive **Streamlit UI**  
-
----
-
-## 📂 Data & Model Requirements
-
-This app uses **only two files**:
-pitch_movement.csv
-pitch_value_model_download.pkl
-> ❌ No arsenal CSV is required  
-> ❌ No player ID matching is required  
-
-### Required Columns (from `pitch_movement.csv`)
-- `last_name, first_name`
-- `pitch_type`
-- `avg_speed`
-- `pitcher_break_z_induced` (IVB)
-- `pitcher_break_x` (HB)
-
----
-
-## 🧠 Baseball Logic Built In
-
-### 1. Vertical Approach Angle (VAA)
-VAA is classified as **High** or **Low** based on release height and IVB thresholds.
-
-### 2. Arm Action Classification
-- **Pronator**: Fastball spin efficiency ≥ 87%
-- **Supinator**: Fastball spin efficiency < 87%
-
-### 3. Seam-Shifted Wake (SSW)
-Fastballs with **60–87% spin efficiency** are flagged as SSW-capable.
-
-### 4. Command Guardrails
-- ❌ Splitters are **not recommended** if command is *Poor*
-- ✅ Changeups are **always suggested** if the pitcher lacks both CH and FS
-
-### 5. Pitch Classification Constraints
-- Slider with |HB| > 10" → **Reclassify to Sweeper**
-- Sweeper with IVB < –10" → **Reclassify to Curveball**
-
----
-
-## 🎯 Pitch Recommendation Logic
-
-The app will either:
-1. **Recommend a missing pitch** that projects to a good run value  
-2. **Suggest improving an existing pitch** with poor predicted RV/100  
-
-### Offspeed Pitch Pool
-- Slider  
-- Sweeper  
-- Changeup  
-- Splitter  
-- Cutter  
-- Curveball  
-- Gyro Slider  
-
-Each recommendation includes:
-- **Why** the pitch fits the pitcher
-- **Suggested grip**
-- **Ideal movement + velocity profile**
-- **3 MLB pitcher examples** with matching shape
-
----
-
-## 🧪 MLB Pitcher Comparisons
-
-For every recommended pitch, the app finds up to **3 MLB examples** where:
-- Velocity is within ±3 mph  
-- IVB is within ±3 inches  
-- HB is within ±3 inches  
-- Pitch type matches  
-
-These examples are displayed by **pitcher name**, movement, and velocity.
-
----
-
-## 📊 Visualization
-
-- Interactive **IVB vs HB movement plot**
-- Fastball plotted as ⭐
-- Existing pitches plotted with labels
-- Helps coaches quickly identify:
-  - Redundant shapes
-  - Missing movement zones
-  - Arsenal balance
-
----
-
-## 🧑‍🏫 Intended Use Cases
-
-- MiLB & college **pitch design education**
-- Player development meetings
-- Bullpen vs starter pitch planning
-- Teaching **movement-based pitch identity**
-- Foundation for future:
-  - Pitch routine recommendations
-  - Starter vs reliever modeling
-  - AI pitch design assistants
-
----
-
-## ▶️ Running the App
+Local Streamlit:
 
 ```bash
-streamlit run test.py
+pip install -r requirements.txt
+python scripts/build_clusters.py   # if clusters missing
+streamlit run app.py
+```
+
+Legacy entrypoints: `pdcode.py` (decision-tree only), `test.py` (RF RV/100 + comps).
+
+---
+
+## Interview parameter card (confirmed)
+
+- **Data:** 2026 MLB Statcast pitch-level (pybaseball local cache / live pull), aggregated to pitcher × pitch_type (≥50 pitches).
+- **RV filter:** Pitcher-perspective **RV/100 = −100 × mean(`delta_run_exp`)**. Keep rows with **RV/100 > 0** (above-average / pitcher-good). Documented in `docs/data/clusters.json` → `meta.rv_definition`.
+- **Clustering:** K-means **within each pitch type** (FF, SI, FC, SL, ST, CH, CU, FS, …) on **IVB, HB (LHP mirrored to RHP Savant scale), VAA (chord), velo**.
+- **Bands:** **3″ width** on IVB & HB = cluster mean **± 1.5″**; **~1° VAA band** = mean **± 0.5°**.
+- **VAA projection:** Middle-middle chord VAA from release height + extension (`engine/vaa.py`); also retain High/Low VAA tree from `pdcode.py`.
+- **Matching:** Nearest **primary FB-family** cluster → `fb_group_id` → recommend offspeed clusters compatible with that FB group.
+- **Output:** Grade arsenal; surface **top 5** positive-RV add/reshape targets inside bands.
+- **Grading model:** **KNCT XGBoost** (`stuff_xgb_model.json`) scored on centroids when available; else **`pitch_value_model_download.pkl`** RF (velo, IVB, HB). Inclusion still uses Savant RV/100 > 0.
+
+### KNCT XGBoost — location-independent RV? **YES**
+
+Evidence (`knctdashboard/docs/STUFF_METHODOLOGY.md`, `mlb_model_meta.json`):
+
+- Label = denoised `mean(delta_run_exp | outcome_bucket)`.
+- Features = pure physics (velo, spin, extension, pfx, release pos, plate-plane VAA/HAA, spin axis, batter hand, pitch type).
+- **Explicitly excludes `plate_x` / `plate_z`** (and count/leverage). Stuff = shape, not location.
+
+### Hardcoded guardrails retained
+
+- Pronator if FB spin efficiency ≥ **87%**; else Supinator.
+- SSW flag if spin efficiency **60–87%**.
+- High/Low VAA thresholds from release height × IVB (`pdcode.py`).
+- **No Splitter** if command = Poor.
+- **Never suggest both Changeup and Splitter**.
+- Duplicate-shape skip within **±3″** IVB/HB.
+- Slider `|HB| > 10` → reclassify Sweeper; Sweeper `IVB < −10` → Curveball.
+- Reliever soft-priority for Slider; tree tips for 4S/2S from release + SSW.
+
+### HB convention
+
+Coach UI uses **pitcher-view HB (+ = arm side, − = glove side)**. Cluster corpus stores Savant pfx (RHP-mirrored); engine flips for display/match.
+
+---
+
+## Paths
+
+| Path | Role |
+|------|------|
+| `docs/` | GitHub Pages site (HTML/JS + `data/clusters.json`) |
+| `docs/js/app.js` | Client recommender |
+| `engine/recommend.py` | Python recommendation engine |
+| `engine/vaa.py` | Middle-middle VAA projection |
+| `scripts/build_clusters.py` | Statcast → clusters + KNCT/RF scoring |
+| `app.py` | Streamlit UI (upgraded) |
+| `pdcode.py` / `test.py` | Original Streamlit baselines |
+| `pitch_value_model_download.pkl` | RF RV/100 fallback |
+| `data/clusters.json` | Engine copy of cluster bundle |
+
+## Known limitations (functional, not perfect)
+
+- VAA is a **chord** estimate, not full 9-param integration.
+- KNCT scores centroids with **median-filled** spin/HAA when arsenal aggregates lack them — directional, not pitch-perfect Stuff+.
+- Observed Savant RV/100 and KNCT stuff RV can disagree; inclusion uses Savant, grades show both.
+- Full-season rebuild needs local pybaseball cache or a live pull (slow).
+- Static site cannot load `.pkl`/XGBoost in-browser; grades use **pre-scored** cluster fields.
+- K chosen heuristically (`n // 25`); not silhouette-tuned.
