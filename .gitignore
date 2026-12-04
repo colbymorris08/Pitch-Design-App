@@ -3,5 +3,6 @@ __pycache__/
 .DS_Store
 .streamlit/
 data/statcast_cache/*.parquet
+data/statcast_cache/*.csv
 .venv/
 venv/
