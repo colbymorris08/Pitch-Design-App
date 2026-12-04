@@ -16,7 +16,7 @@ RF_PATH = ROOT / "pitch_value_model_download.pkl"
 
 st.set_page_config(page_title="Pitch Design Automation", layout="wide")
 st.title("Pitch Design Automation")
-st.caption("2026 Statcast positive-RV clusters · KNCT / RF grading · coaching guardrails")
+st.caption("2026 Statcast positive-RV clusters · Colby's Stuff+ Model · coaching guardrails")
 
 rf_model = None
 if RF_PATH.is_file():
@@ -122,5 +122,5 @@ ax.set_ylabel("Induced Vertical Break (in)")
 ax.legend()
 st.pyplot(fig)
 
-with st.expander("Confirmed parameters / guardrails"):
+with st.expander("Steps / guardrails"):
     st.json({"meta": result.get("meta"), "guardrails": GUARDRAILS})

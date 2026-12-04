@@ -39,11 +39,23 @@ STEPS (how the app works)
 4. User enters pitcher traits (hand, role, level, command, release, extension, FB shape/spin, current OS)
 5. Derive arm action (pronator/supinator), SSW, VAA class; project middle-middle VAA
 6. Match primary FB to nearest positive-RV FB cluster → fb_group_id
-7. Grade current arsenal (KNCT XGB location-independent RV when available; else RF / Savant cluster RV)
+7. Grade current arsenal with Colby's Stuff+ Model (location-independent physics → MLB RV; else RF / Savant cluster RV)
 8. Find worst-graded pitches (lowest-hanging fruit)
 9. Pull compatible positive-RV offspeed clusters for that FB group
 10. Apply coaching guardrails (command, CH/FS exclusion, duplicate ±3″, classification warnings, role/arm priority)
 11. Return top 5 add/reshape recommendations inside the bands
+
+COLBY'S STUFF+ MODEL
+--------------------
+Location-independent pitch-quality model (XGBoost) that maps pure physics features to
+MLB run value. Predicts expected run value from shape/release traits — not where the
+pitch was thrown.
+
+• Label: denoised mean(delta_run_exp | outcome_bucket) from MLB Statcast
+• Features: velo, spin, extension, movement (pfx), release position, VAA/HAA, spin axis,
+  batter hand, pitch type
+• Explicitly excludes plate_x / plate_z (and count/leverage) so grades = stuff, not location
+• Used to score cluster centroids / arsenal shapes for ranking recommendations
 
 
 PYTHON — GUARDRAILS CONSTANT (engine/recommend.py)

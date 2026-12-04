@@ -408,12 +408,12 @@ async function boot() {
   CLUSTER_DATA = await res.json();
   const m = CLUSTER_DATA.meta || {};
   document.getElementById("param-card").innerHTML = `
-    <strong>Confirmed parameters</strong><br/>
+    <strong>Steps</strong><br/>
     Season: <code>${m.season}</code> · ${m.source}<br/>
     RV filter: <code>${m.rv_definition}</code><br/>
     Features: <code>${(m.cluster_features || []).join(", ")}</code><br/>
     Bands: <code>${m.band_ivb_hb_in}</code>; VAA <code>${m.band_vaa_deg}</code><br/>
-    KNCT location-independent: <code>${m.knct_location_independent}</code><br/>
+    Grading: <code>Colby's Stuff+ Model</code> (location-independent physics → MLB RV)<br/>
     Clusters: <code>${m.n_clusters}</code> from <code>${m.n_positive_arsenal_rows}</code> positive-RV arsenal rows
   `;
   document.getElementById("run").addEventListener("click", run);

@@ -20,24 +20,25 @@ Legacy entrypoints: `pdcode.py` (decision-tree only), `test.py` (RF RV/100 + com
 
 ---
 
-## Interview parameter card (confirmed)
+## Steps
 
-- **Data:** 2026 MLB Statcast pitch-level (pybaseball local cache / live pull), aggregated to pitcher × pitch_type (≥50 pitches).
-- **RV filter:** Pitcher-perspective **RV/100 = −100 × mean(`delta_run_exp`)**. Keep rows with **RV/100 > 0** (above-average / pitcher-good). Documented in `docs/data/clusters.json` → `meta.rv_definition`.
-- **Clustering:** K-means **within each pitch type** (FF, SI, FC, SL, ST, CH, CU, FS, …) on **IVB, HB (LHP mirrored to RHP Savant scale), VAA (chord), velo**.
-- **Bands:** **3″ width** on IVB & HB = cluster mean **± 1.5″**; **~1° VAA band** = mean **± 0.5°**.
-- **VAA projection:** Middle-middle chord VAA from release height + extension (`engine/vaa.py`); also retain High/Low VAA tree from `pdcode.py`.
-- **Matching:** Nearest **primary FB-family** cluster → `fb_group_id` → recommend offspeed clusters compatible with that FB group.
-- **Output:** Grade arsenal; surface **top 5** positive-RV add/reshape targets inside bands.
-- **Grading model:** **KNCT XGBoost** (`stuff_xgb_model.json`) scored on centroids when available; else **`pitch_value_model_download.pkl`** RF (velo, IVB, HB). Inclusion still uses Savant RV/100 > 0.
+1. **Data:** Pull 2026 MLB Statcast pitch-level (pybaseball), aggregate to pitcher × pitch_type (≥50 pitches).
+2. **RV filter:** Pitcher-perspective **RV/100 = −100 × mean(`delta_run_exp`)**. Keep **RV/100 > 0**.
+3. **Clustering:** K-means **within each pitch type** on **IVB, HB (LHP mirrored), VAA (chord), velo**.
+4. **Bands:** **3″** IVB/HB = mean **± 1.5″**; **~1° VAA** = mean **± 0.5°**.
+5. **VAA projection:** Middle-middle chord VAA from release height + extension; also High/Low VAA tree from `pdcode.py`.
+6. **Matching:** Nearest primary FB-family cluster → `fb_group_id` → compatible offspeed clusters.
+7. **Grade arsenal** with **Colby's Stuff+ Model** (see below); fallback RF `pitch_value_model_download.pkl` if needed. Inclusion still uses Savant RV/100 > 0.
+8. **Output:** Top **5** positive-RV add/reshape targets inside bands, after guardrails.
 
-### KNCT XGBoost — location-independent RV? **YES**
+### Colby's Stuff+ Model
 
-Evidence (`knctdashboard/docs/STUFF_METHODOLOGY.md`, `mlb_model_meta.json`):
+A location-independent pitch-quality model (XGBoost) that maps pure physics features to MLB run value. It predicts expected run value from shape/release traits — **not** where the pitch was thrown.
 
-- Label = denoised `mean(delta_run_exp | outcome_bucket)`.
-- Features = pure physics (velo, spin, extension, pfx, release pos, plate-plane VAA/HAA, spin axis, batter hand, pitch type).
-- **Explicitly excludes `plate_x` / `plate_z`** (and count/leverage). Stuff = shape, not location.
+- **Label:** denoised `mean(delta_run_exp | outcome_bucket)` (MLB Statcast).
+- **Features:** velo, spin, extension, movement (pfx), release position, plate-plane VAA/HAA, spin axis, batter hand, pitch type.
+- **Excludes** `plate_x` / `plate_z` (and count/leverage) so grades reflect **stuff**, not location or sequencing.
+- Used here to score cluster centroids / arsenal shapes for ranking recommendations.
 
 ### Coaching guardrails
 
@@ -64,7 +65,7 @@ Coach UI uses **pitcher-view HB (+ = arm side, − = glove side)**. Cluster corp
 | `docs/js/app.js` | Client recommender |
 | `engine/recommend.py` | Python recommendation engine |
 | `engine/vaa.py` | Middle-middle VAA projection |
-| `scripts/build_clusters.py` | Statcast → clusters + KNCT/RF scoring |
+| `scripts/build_clusters.py` | Statcast → clusters + Stuff+/RF scoring |
 | `app.py` | Streamlit UI (upgraded) |
 | `pdcode.py` / `test.py` | Original Streamlit baselines |
 | `pitch_value_model_download.pkl` | RF RV/100 fallback |
@@ -73,8 +74,8 @@ Coach UI uses **pitcher-view HB (+ = arm side, − = glove side)**. Cluster corp
 ## Known limitations (functional, not perfect)
 
 - VAA is a **chord** estimate, not full 9-param integration.
-- KNCT scores centroids with **median-filled** spin/HAA when arsenal aggregates lack them — directional, not pitch-perfect Stuff+.
-- Observed Savant RV/100 and KNCT stuff RV can disagree; inclusion uses Savant, grades show both.
+- Stuff+ scores centroids with **median-filled** spin/HAA when arsenal aggregates lack them — directional, not pitch-perfect.
+- Observed Savant RV/100 and Stuff+ RV can disagree; inclusion uses Savant, grades show both.
 - Full-season rebuild needs local pybaseball cache or a live pull (slow).
 - Static site cannot load `.pkl`/XGBoost in-browser; grades use **pre-scored** cluster fields.
 - K chosen heuristically (`n // 25`); not silhouette-tuned.
