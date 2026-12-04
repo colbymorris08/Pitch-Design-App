@@ -39,7 +39,7 @@ Evidence (`knctdashboard/docs/STUFF_METHODOLOGY.md`, `mlb_model_meta.json`):
 - Features = pure physics (velo, spin, extension, pfx, release pos, plate-plane VAA/HAA, spin axis, batter hand, pitch type).
 - **Explicitly excludes `plate_x` / `plate_z`** (and count/leverage). Stuff = shape, not location.
 
-### Hardcoded guardrails retained
+### Coaching guardrails
 
 - Pronator if FB spin efficiency ≥ **87%**; else Supinator.
 - SSW flag if spin efficiency **60–87%**.

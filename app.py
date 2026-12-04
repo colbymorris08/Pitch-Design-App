@@ -16,7 +16,7 @@ RF_PATH = ROOT / "pitch_value_model_download.pkl"
 
 st.set_page_config(page_title="Pitch Design Automation", layout="wide")
 st.title("Pitch Design Automation")
-st.caption("2026 Statcast positive-RV clusters · KNCT / RF grading · Streamlit guardrails retained")
+st.caption("2026 Statcast positive-RV clusters · KNCT / RF grading · coaching guardrails")
 
 rf_model = None
 if RF_PATH.is_file():
