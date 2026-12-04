@@ -4,9 +4,9 @@ Cluster-based pitch design assistant for coaches and PD staff. Public site mirro
 
 ## Live site
 
-**https://colbymorris08.github.io/pitch-design-app/**
+**https://colbymorris08.github.io/Pitch-Design-App/**
 
-(Source: `/docs` on `main` — enable GitHub Pages → Deploy from branch → `/docs` if not already on.)
+Published from the `gh-pages` branch (static export of `/docs`). Pushing `main` can refresh that branch via `.github/workflows/pages.yml`. Legacy Streamlit Cloud URL may still exist separately.
 
 Local Streamlit:
 
