@@ -1,21 +1,21 @@
-/* Streamlit-like dark theme for Pitch Design Automation */
+/* Streamlit LIGHT shell — CSS only (keep working cluster HTML/JS) */
 
 :root {
-  --bg: #171614;
-  --bg-sidebar: #21201d;
-  --bg-secondary: #2a2926;
-  --bg-input: #262522;
-  --ink: #edebe8;
-  --muted: #a8a49c;
+  --bg: #ffffff;
+  --bg-sidebar: #f0f2f6;
+  --bg-secondary: #f0f2f6;
+  --bg-input: #ffffff;
+  --ink: #31333f;
+  --muted: #808495;
   --primary: #ff4b4b;
-  --primary-soft: rgba(255, 75, 75, 0.14);
-  --success-bg: #0e2f24;
-  --success-ink: #7ed5b0;
-  --warning-bg: #3d2e14;
-  --warning-ink: #ffcc80;
-  --info-bg: #1a2f3d;
-  --info-ink: #8ec8ef;
-  --line: rgba(237, 235, 232, 0.14);
+  --primary-soft: rgba(255, 75, 75, 0.12);
+  --success-bg: #d4edda;
+  --success-ink: #0e5132;
+  --warning-bg: #fff3cd;
+  --warning-ink: #856404;
+  --info-bg: #d1ecf1;
+  --info-ink: #0c5460;
+  --line: rgba(49, 51, 63, 0.2);
   --radius: 0.5rem;
   --font: "Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif;
 }
@@ -29,12 +29,12 @@ html, body {
   color: var(--ink);
   font-family: var(--font);
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .shell {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: minmax(22rem, 26rem) 1fr;
   min-height: 100vh;
 }
 
@@ -46,55 +46,84 @@ html, body {
 .sidebar {
   background: var(--bg-sidebar);
   border-right: 1px solid var(--line);
-  padding: 1.25rem 1.1rem 2.5rem;
+  padding: 1.4rem 1.25rem 2.5rem;
   overflow-y: auto;
+  box-shadow: 2px 0 10px rgba(49, 51, 63, 0.05);
 }
 
 .sidebar h2 {
-  margin: 0 0 0.85rem;
-  font-size: 1.15rem;
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--ink);
 }
 
 .sidebar h3 {
   margin: 1.35rem 0 0.65rem;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--ink);
 }
 
+.sidebar label {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.sidebar input,
+.sidebar select {
+  background: var(--bg-input);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 1.02rem;
+  padding: 0.65rem 0.8rem;
+  min-height: 2.6rem;
+}
+
+.sidebar .pitch-block {
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+
+.sidebar button.run {
+  font-size: 1.05rem;
+  padding: 0.75rem 0.9rem;
+}
+
 /* —— Main —— */
 .main {
-  padding: 1.5rem 2rem 3rem;
+  padding: 1.6rem 2.1rem 3rem;
   max-width: 920px;
+  background: var(--bg);
 }
 
 .main-title {
   margin: 0 0 0.35rem;
-  font-size: 2rem;
+  font-size: 2.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
+  color: var(--ink);
 }
 
 .caption {
   margin: 0 0 1.5rem;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .main h2 {
   margin: 1.6rem 0 0.75rem;
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 700;
+  color: var(--ink);
 }
 
 .main h2:first-of-type { margin-top: 0.25rem; }
 
 label {
   display: block;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   font-weight: 600;
   color: var(--ink);
   margin: 0.7rem 0 0.28rem;
@@ -106,7 +135,7 @@ input, select {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.45rem 0.65rem;
+  padding: 0.5rem 0.7rem;
   font: inherit;
   outline: none;
 }
@@ -159,7 +188,6 @@ button.run {
 
 button.run:hover { filter: brightness(1.06); }
 
-/* —— Traits / chips —— */
 .traits {
   display: flex;
   flex-wrap: wrap;
@@ -171,8 +199,9 @@ button.run:hover { filter: brightness(1.06); }
   border: 1px solid var(--line);
   border-radius: 0.35rem;
   padding: 0.28rem 0.55rem;
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   background: var(--bg-secondary);
+  color: var(--ink);
 }
 
 .chip strong {
@@ -181,24 +210,24 @@ button.run:hover { filter: brightness(1.06); }
   margin-right: 0.2rem;
 }
 
-/* —— Cards —— */
 .card {
   border-radius: var(--radius);
   padding: 0.9rem 1rem;
   margin-bottom: 0.65rem;
   background: var(--bg-secondary);
   border: 1px solid var(--line);
+  color: var(--ink);
 }
 
 .card.success {
   background: var(--success-bg);
-  border: 1px solid rgba(126, 213, 176, 0.28);
+  border: 1px solid rgba(14, 81, 50, 0.22);
   color: var(--success-ink);
 }
 
 .card.success h3 {
   margin: 0 0 0.35rem;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   color: var(--success-ink);
 }
 
@@ -210,13 +239,13 @@ button.run:hover { filter: brightness(1.06); }
 
 .card.warning {
   background: var(--warning-bg);
-  border: 1px solid rgba(255, 204, 128, 0.35);
+  border: 1px solid rgba(133, 100, 4, 0.28);
   color: var(--warning-ink);
 }
 
 .card.info {
   background: var(--info-bg);
-  border: 1px solid rgba(142, 200, 239, 0.3);
+  border: 1px solid rgba(12, 84, 96, 0.22);
   color: var(--info-ink);
 }
 
@@ -225,7 +254,7 @@ button.run:hover { filter: brightness(1.06); }
   font-size: 1.05rem;
 }
 
-.card .meta { font-size: 0.92rem; opacity: 0.95; }
+.card .meta { font-size: 0.95rem; opacity: 0.98; }
 .card .why { margin: 0.45rem 0; line-height: 1.45; }
 .card ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 
@@ -235,7 +264,7 @@ button.run:hover { filter: brightness(1.06); }
 
 .params {
   margin-top: 1rem;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: var(--muted);
   line-height: 1.5;
   background: var(--bg-secondary);
@@ -247,7 +276,7 @@ button.run:hover { filter: brightness(1.06); }
 .params strong { color: var(--ink); }
 .params code {
   color: var(--ink);
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(49, 51, 63, 0.08);
   padding: 0.05rem 0.3rem;
   border-radius: 0.25rem;
   font-size: 0.86em;
@@ -270,7 +299,7 @@ button.run:hover { filter: brightness(1.06); }
   flex-wrap: wrap;
   gap: 0.75rem 1.1rem;
   margin-top: 0.55rem;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--muted);
 }
 
