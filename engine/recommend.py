@@ -353,7 +353,7 @@ def recommend_arsenal(
                 "band_hb": [round(hb_out - band, 1), round(hb_out + band, 1)],
                 "band_vaa": [round(c["mean_vaa"] - 0.5, 2), round(c["mean_vaa"] + 0.5, 2)],
                 "cluster_id": c["cluster_id"],
-                "comps": c.get("comps", [])[:3],
+                "comps": c.get("comps", [])[:12],
                 "source": grade_src,
             }
         )

@@ -352,7 +352,7 @@ def _centroid_from_group(sub: pd.DataFrame, ptype: str, lab: int) -> dict:
     fb_mode = sub["fb_group_id"].mode().iloc[0] if "fb_group_id" in sub.columns else "FB0"
     compat = sorted(sub["fb_group_id"].unique().tolist()) if "fb_group_id" in sub.columns else [fb_mode]
     comps = []
-    top = sub.nlargest(3, "rv100")
+    top = sub.nlargest(12, "rv100")
     for _, r in top.iterrows():
         comps.append(
             {

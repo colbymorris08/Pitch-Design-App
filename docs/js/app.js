@@ -208,7 +208,7 @@ function recommend(inputs) {
       savant_rv100: +savantRv.toFixed(2),
       band_ivb: [+(ivbOut - band).toFixed(1), +(ivbOut + band).toFixed(1)],
       band_hb: [+(hbOut - band).toFixed(1), +(hbOut + band).toFixed(1)],
-      comps: (c.comps || []).slice(0, 3),
+      comps: (c.comps || []).slice(0, 12),
       source: c.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
       cluster_id: c.cluster_id,
     });
@@ -385,6 +385,10 @@ function render(result) {
   } else {
     recEl.innerHTML = result.recommendations
       .map((r, i) => {
+        const names = (r.comps || []).map((c) => c.name).filter(Boolean);
+        const nameList = names.length
+          ? `<div class="comp-names"><strong>MLB pitchers with similar ${r.pitch}:</strong> ${names.join(" · ")}</div>`
+          : "";
         const comps = (r.comps || [])
           .map((c) => `<li>${c.name} — ${c.velo} mph, ${c.ivb} IVB, ${c.hb} HB (RV/100 ${c.rv100})</li>`)
           .join("");
@@ -403,7 +407,8 @@ function render(result) {
           <p class="why"><strong>Why:</strong> ${r.why || ""}</p>
           <div class="meta">💡 <strong>Suggested Grip:</strong> ${r.grip || ""}</div>
           ${tgt}
-          ${comps ? `<ul>${comps}</ul>` : ""}
+          ${nameList}
+          ${comps ? `<ul class="comp-detail">${comps}</ul>` : ""}
         </div>`;
       })
       .join("");

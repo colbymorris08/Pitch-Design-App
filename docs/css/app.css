@@ -34,7 +34,8 @@ html, body {
 
 .shell {
   display: grid;
-  grid-template-columns: minmax(22rem, 26rem) 1fr;
+  /* Prior sidebar + 1.5in wider pitcher-inputs rail */
+  grid-template-columns: minmax(calc(22rem + 1.5in), calc(26rem + 1.5in)) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -93,8 +94,22 @@ html, body {
 /* —— Main —— */
 .main {
   padding: 1.6rem 2.1rem 3rem;
-  max-width: 920px;
+  max-width: none; /* fill remaining width — no empty right gutter */
+  width: 100%;
+  min-width: 0;
   background: var(--bg);
+}
+
+.comp-names {
+  margin: 0.55rem 0 0.35rem;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.comp-detail {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.92rem;
 }
 
 .main-title {
