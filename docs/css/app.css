@@ -1,21 +1,22 @@
-/* Streamlit-like dark theme for Pitch Design Automation */
+/* Streamlit dark aesthetic — match pitch-design-app-colbymorris.streamlit.app */
 
 :root {
-  --bg: #171614;
-  --bg-sidebar: #21201d;
-  --bg-secondary: #2a2926;
-  --bg-input: #262522;
-  --ink: #edebe8;
-  --muted: #a8a49c;
+  --bg: #0e1117;
+  --bg-sidebar: #262730;
+  --bg-secondary: #1c1e24;
+  --bg-input: #0e1117;
+  --ink: #fafafa;
+  --muted: #a3a8b4;
   --primary: #ff4b4b;
-  --primary-soft: rgba(255, 75, 75, 0.14);
-  --success-bg: #0e2f24;
-  --success-ink: #7ed5b0;
+  --primary-soft: rgba(255, 75, 75, 0.16);
+  --success-bg: #17362b;
+  --success-ink: #d4edda;
+  --success-title: #ffffff;
   --warning-bg: #3d2e14;
   --warning-ink: #ffcc80;
   --info-bg: #1a2f3d;
   --info-ink: #8ec8ef;
-  --line: rgba(237, 235, 232, 0.14);
+  --line: rgba(250, 250, 250, 0.12);
   --radius: 0.5rem;
   --font: "Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif;
 }
@@ -34,7 +35,7 @@ html, body {
 
 .shell {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 21rem 1fr;
   min-height: 100vh;
 }
 
@@ -42,11 +43,11 @@ html, body {
   .shell { grid-template-columns: 1fr; }
 }
 
-/* —— Sidebar —— */
+/* —— Sidebar (Streamlit dark) —— */
 .sidebar {
   background: var(--bg-sidebar);
   border-right: 1px solid var(--line);
-  padding: 1.25rem 1.1rem 2.5rem;
+  padding: 1.35rem 1.15rem 2.5rem;
   overflow-y: auto;
 }
 
@@ -57,47 +58,44 @@ html, body {
   color: var(--ink);
 }
 
-.sidebar h3 {
-  margin: 1.35rem 0 0.65rem;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--ink);
+.sidebar label {
+  margin-top: 0.85rem;
 }
 
 /* —— Main —— */
 .main {
-  padding: 1.5rem 2rem 3rem;
+  padding: 1.75rem 2.25rem 3rem;
   max-width: 920px;
 }
 
 .main-title {
   margin: 0 0 0.35rem;
-  font-size: 2rem;
+  font-size: 2.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
 
 .caption {
-  margin: 0 0 1.5rem;
+  margin: 0 0 1.35rem;
   color: var(--muted);
   font-size: 0.95rem;
 }
 
 .main h2 {
-  margin: 1.6rem 0 0.75rem;
-  font-size: 1.35rem;
+  margin: 1.65rem 0 0.75rem;
+  font-size: 1.4rem;
   font-weight: 700;
 }
 
-.main h2:first-of-type { margin-top: 0.25rem; }
+.main h2:first-of-type { margin-top: 0.15rem; }
 
 label {
   display: block;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--ink);
-  margin: 0.7rem 0 0.28rem;
+  margin: 0.55rem 0 0.3rem;
 }
 
 input, select {
@@ -106,9 +104,14 @@ input, select {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.45rem 0.65rem;
+  padding: 0.5rem 0.7rem;
   font: inherit;
   outline: none;
+}
+
+.sidebar input,
+.sidebar select {
+  background: #0e1117;
 }
 
 input:focus, select:focus {
@@ -119,45 +122,34 @@ input:focus, select:focus {
 .row2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.55rem;
+  gap: 0.65rem;
+}
+
+/* Offspeed blocks — Streamlit main-pane selects */
+.arsenal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 }
 
 .pitch-block {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-secondary);
+  padding: 0.65rem 0.85rem 0.85rem;
+}
+
+.pitch-block > label:first-child {
+  margin-top: 0;
+}
+
+.pitch-block .metrics {
   margin-top: 0.55rem;
-  padding: 0.45rem 0.65rem 0.65rem;
 }
 
-.pitch-block summary {
-  cursor: pointer;
-  font-weight: 600;
-  list-style: none;
+.pitch-block.hidden-metrics .metrics {
+  display: none;
 }
-
-.pitch-block summary::-webkit-details-marker { display: none; }
-.pitch-block summary label {
-  display: inline;
-  margin: 0;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button.run {
-  margin-top: 1.1rem;
-  width: 100%;
-  border: 0;
-  border-radius: var(--radius);
-  padding: 0.65rem 0.9rem;
-  background: var(--primary);
-  color: #fff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-button.run:hover { filter: brightness(1.06); }
 
 /* —— Traits / chips —— */
 .traits {
@@ -181,25 +173,25 @@ button.run:hover { filter: brightness(1.06); }
   margin-right: 0.2rem;
 }
 
-/* —— Cards —— */
+/* —— Cards (Streamlit success / warning) —— */
 .card {
   border-radius: var(--radius);
-  padding: 0.9rem 1rem;
-  margin-bottom: 0.65rem;
+  padding: 0.95rem 1.05rem;
+  margin-bottom: 0.7rem;
   background: var(--bg-secondary);
   border: 1px solid var(--line);
 }
 
 .card.success {
   background: var(--success-bg);
-  border: 1px solid rgba(126, 213, 176, 0.28);
+  border: 1px solid rgba(126, 213, 176, 0.22);
   color: var(--success-ink);
 }
 
 .card.success h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1.05rem;
-  color: var(--success-ink);
+  margin: 0 0 0.4rem;
+  font-size: 1.08rem;
+  color: var(--success-title);
 }
 
 .card.success .meta,
@@ -225,7 +217,7 @@ button.run:hover { filter: brightness(1.06); }
   font-size: 1.05rem;
 }
 
-.card .meta { font-size: 0.92rem; opacity: 0.95; }
+.card .meta { font-size: 0.92rem; opacity: 0.97; }
 .card .why { margin: 0.45rem 0; line-height: 1.45; }
 .card ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 
@@ -247,7 +239,7 @@ button.run:hover { filter: brightness(1.06); }
 .params strong { color: var(--ink); }
 .params code {
   color: var(--ink);
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(0, 0, 0, 0.28);
   padding: 0.05rem 0.3rem;
   border-radius: 0.25rem;
   font-size: 0.86em;

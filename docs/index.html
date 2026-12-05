@@ -20,65 +20,45 @@
     <div class="shell">
       <aside class="sidebar">
         <h2>Pitcher Inputs</h2>
-        <div class="row2">
-          <div>
-            <label for="handedness">Handedness</label>
-            <select id="handedness"><option>RHP</option><option>LHP</option></select>
-          </div>
-          <div>
-            <label for="role">Role</label>
-            <select id="role"><option>Starter</option><option>Reliever</option></select>
-          </div>
-        </div>
-        <div class="row2">
-          <div>
-            <label for="level">Level</label>
-            <select id="level">
-              <option>MLB</option><option selected>MiLB</option><option>NPB</option>
-              <option>Other Pro</option><option>College</option><option>High School</option>
-            </select>
-          </div>
-          <div>
-            <label for="command">Command</label>
-            <select id="command"><option>Good</option><option selected>Medium</option><option>Poor</option></select>
-          </div>
-        </div>
-        <div class="row2">
-          <div>
-            <label for="release_height">Release Height (ft)</label>
-            <input id="release_height" type="number" value="5.5" step="0.1" />
-          </div>
-          <div>
-            <label for="extension">Extension (ft)</label>
-            <input id="extension" type="number" value="6.5" step="0.1" />
-          </div>
-        </div>
+
+        <label for="handedness">Handedness</label>
+        <select id="handedness"><option>RHP</option><option>LHP</option></select>
+
+        <label for="level">Level</label>
+        <select id="level">
+          <option selected>MLB</option><option>NPB</option><option>MiLB</option>
+          <option>Other Pro</option><option>College</option><option>High School</option>
+        </select>
+
+        <label for="role">Role</label>
+        <select id="role"><option>Starter</option><option>Reliever</option></select>
+
+        <label for="command">Command</label>
+        <select id="command"><option>Good</option><option>Medium</option><option>Poor</option></select>
+
+        <label for="release_height">Release Height (ft)</label>
+        <input id="release_height" type="number" value="5.5" step="0.1" min="4" max="7" />
+
+        <label for="extension">Extension (ft)</label>
+        <input id="extension" type="number" value="6.5" step="0.1" min="4" max="8" />
+
+        <label for="fb_velocity">Fastball Velocity (mph)</label>
+        <input id="fb_velocity" type="number" value="94" step="1" min="85" max="102" />
+
+        <label for="fb_spin_eff">Fastball Spin Efficiency (%)</label>
+        <input id="fb_spin_eff" type="number" value="90" step="1" min="60" max="100" />
+
+        <label for="fb_spin_rate">Fastball Spin Rate (rpm)</label>
+        <input id="fb_spin_rate" type="number" value="2400" step="50" min="1800" max="3500" />
+
         <label for="fb_type">Fastball Type</label>
         <select id="fb_type"><option>Four-Seam</option><option>Two-Seam</option></select>
-        <div class="row2">
-          <div>
-            <label for="fb_velocity">Fastball Velocity (mph)</label>
-            <input id="fb_velocity" type="number" value="94" step="0.5" />
-          </div>
-          <div>
-            <label for="fb_spin_eff">Fastball Spin Efficiency (%)</label>
-            <input id="fb_spin_eff" type="number" value="90" step="1" />
-          </div>
-        </div>
-        <div class="row2">
-          <div>
-            <label for="fb_ivb">Fastball IVB (in)</label>
-            <input id="fb_ivb" type="number" value="17" step="0.5" />
-          </div>
-          <div>
-            <label for="fb_hb">Fastball HB (in, +arm)</label>
-            <input id="fb_hb" type="number" value="6" step="0.5" />
-          </div>
-        </div>
 
-        <h3>📌 Existing Offspeed Pitches</h3>
-        <div id="arsenal"></div>
-        <button class="run" id="run" type="button">Run recommendations</button>
+        <label for="fb_ivb">Fastball IVB (in)</label>
+        <input id="fb_ivb" type="number" value="17" step="0.5" min="0" max="25" />
+
+        <label for="fb_hb">Fastball HB (in, +arm)</label>
+        <input id="fb_hb" type="number" value="6" step="0.5" min="-20" max="20" />
       </aside>
 
       <main class="main">
@@ -87,12 +67,15 @@
           2026 Statcast positive-RV clusters · Colby's Stuff+ Model · coaching guardrails
         </p>
 
+        <h2>📌 Existing Offspeed Pitches</h2>
+        <div id="arsenal" class="arsenal"></div>
+
+        <h2>🎯 Pitch Recommendations</h2>
+        <div id="recs"></div>
+
         <h2>Derived traits</h2>
         <div class="traits" id="traits"></div>
         <div class="warn-list" id="warnings"></div>
-
-        <h2>🎯 Top 5 positive-RV recommendations</h2>
-        <div id="recs"></div>
 
         <h2>Arsenal grades</h2>
         <div id="grades"></div>

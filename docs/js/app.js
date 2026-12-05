@@ -263,7 +263,7 @@ function num(id) {
 function collectExisting() {
   const out = [];
   for (const name of PITCH_TYPES) {
-    const on = document.getElementById(`has_${name}`)?.checked;
+    const on = document.getElementById(`has_${name}`)?.value === "Yes";
     if (!on) continue;
     out.push({
       name,
@@ -392,15 +392,14 @@ function render(result) {
           r.target_ivb != null
             ? `<div class="meta"><strong>Target:</strong> ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]</div>`
             : "";
-        const rv =
-          r.savant_rv100 != null
-            ? `<div class="meta"><strong>Savant RV/100:</strong> ${r.savant_rv100}${r.rv100 != null ? ` · <strong>Grade:</strong> ${r.rv100}` : ""} (${gradeLabel(r.source)})</div>`
-            : r.rv100 != null
-              ? `<div class="meta"><strong>Grade:</strong> ${r.rv100} (${gradeLabel(r.source)})</div>`
-              : "";
-        return `<div class="card success"><h3>${i + 1}. ${r.action.toUpperCase()} · ${r.pitch}</h3>
-          ${rv}
-          <p class="why"><strong>Why:</strong> ${r.why || ""}</p>
+        const gradeBits = [];
+        if (r.savant_rv100 != null) gradeBits.push(`Savant RV/100 ${r.savant_rv100}`);
+        if (r.rv100 != null) gradeBits.push(`Grade ${r.rv100}`);
+        if (gradeBits.length) gradeBits.push(`(${gradeLabel(r.source)})`);
+        const headMeta = [`${(r.action || "add").toUpperCase()}`, ...gradeBits].join(" · ");
+        return `<div class="card success"><h3>${i + 1}. ${r.pitch}</h3>
+          <div class="meta">${headMeta}</div>
+          <p class="why">${r.why || ""}</p>
           <div class="meta">💡 <strong>Suggested Grip:</strong> ${r.grip || ""}</div>
           ${tgt}
           ${comps ? `<ul>${comps}</ul>` : ""}
@@ -435,18 +434,57 @@ function run() {
   render(recommend(readInputs()));
 }
 
+function defaultHb(name) {
+  if (name === "Slider") return -6;
+  if (name === "Changeup" || name === "Splitter") return 12;
+  if (name === "Sweeper") return -14;
+  return 0;
+}
+
+function defaultIvb(name) {
+  if (name === "Curveball") return -12;
+  if (name === "Changeup" || name === "Splitter") return 2;
+  return 4;
+}
+
 function buildPitchControls() {
   const host = document.getElementById("arsenal");
   host.innerHTML = PITCH_TYPES.map(
-    (name) => `<details class="pitch-block">
-      <summary><label style="display:inline"><input type="checkbox" id="has_${name}"/> Has ${name}</label></summary>
-      <div class="row2">
-        <div><label>HB (in, +arm)</label><input type="number" id="hb_${name}" value="${name === "Slider" ? -6 : name === "Changeup" ? 12 : 0}" step="0.5"/></div>
-        <div><label>IVB (in)</label><input type="number" id="ivb_${name}" value="${name === "Curveball" ? -12 : 4}" step="0.5"/></div>
+    (name) => `<div class="pitch-block hidden-metrics" data-pitch="${name}">
+      <label for="has_${name}">Has ${name}?</label>
+      <select id="has_${name}">
+        <option selected>No</option>
+        <option>Yes</option>
+      </select>
+      <div class="metrics">
+        <div class="row2">
+          <div><label for="hb_${name}">${name} HB (in, +arm)</label>
+            <input type="number" id="hb_${name}" value="${defaultHb(name)}" step="0.5"/></div>
+          <div><label for="ivb_${name}">${name} IVB (in)</label>
+            <input type="number" id="ivb_${name}" value="${defaultIvb(name)}" step="0.5"/></div>
+        </div>
+        <label for="velo_${name}">${name} Velo</label>
+        <input type="number" id="velo_${name}" value="84" step="0.5"/>
       </div>
-      <label>Velo</label><input type="number" id="velo_${name}" value="84" step="0.5"/>
-    </details>`
+    </div>`
   ).join("");
+
+  for (const name of PITCH_TYPES) {
+    const sel = document.getElementById(`has_${name}`);
+    const block = host.querySelector(`[data-pitch="${name}"]`);
+    const sync = () => {
+      block.classList.toggle("hidden-metrics", sel.value !== "Yes");
+      run();
+    };
+    sel.addEventListener("change", sync);
+  }
+}
+
+function wireAutoRun() {
+  document.querySelectorAll(".sidebar input, .sidebar select, #arsenal input, #arsenal select").forEach((el) => {
+    el.addEventListener("change", run);
+    el.addEventListener("input", run);
+  });
 }
 
 async function boot() {
@@ -463,7 +501,7 @@ async function boot() {
     Grading: <code>Colby's Stuff+ Model</code> (location-independent physics → MLB RV)<br/>
     Clusters: <code>${m.n_clusters}</code> from <code>${m.n_positive_arsenal_rows}</code> positive-RV arsenal rows
   `;
-  document.getElementById("run").addEventListener("click", run);
+  wireAutoRun();
   run();
 }
 
