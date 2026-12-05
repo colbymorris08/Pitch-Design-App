@@ -210,9 +210,18 @@ def recommend_arsenal(
                 ),
             )
         rf_raw = _rf_predict(rf_model, p.get("velo", 85), p["ivb"], p["hb"])
-        if nearest and nearest.get("knct_rv100") is not None:
+        if nearest and nearest.get("stuff_plus") is not None:
+            g = {
+                "rv100": float(nearest["stuff_plus"]),
+                "stuff_plus": float(nearest["stuff_plus"]),
+                "knct_rv100": float(nearest["knct_rv100"]) if nearest.get("knct_rv100") is not None else None,
+                "savant_rv100": float(nearest["rv100"]),
+                "source": "knct_xgb",
+            }
+        elif nearest and nearest.get("knct_rv100") is not None:
             g = {
                 "rv100": float(nearest["knct_rv100"]),
+                "knct_rv100": float(nearest["knct_rv100"]),
                 "savant_rv100": float(nearest["rv100"]),
                 "source": "knct_xgb",
             }
@@ -313,8 +322,13 @@ def recommend_arsenal(
         # Inclusion already gated at build (Savant pitcher RV/100 > 0).
         # Rank/display: prefer KNCT mapped RV/100 when present; else Savant cluster RV/100.
         savant_rv100 = float(c.get("rv100") or 0.0)
-        if c.get("knct_rv100") is not None:
-            grade_rv100 = float(c["knct_rv100"])
+        stuff_plus = float(c["stuff_plus"]) if c.get("stuff_plus") is not None else None
+        knct_rv100 = float(c["knct_rv100"]) if c.get("knct_rv100") is not None else None
+        if stuff_plus is not None:
+            grade_rv100 = stuff_plus
+            grade_src = "knct_xgb"
+        elif knct_rv100 is not None:
+            grade_rv100 = knct_rv100
             grade_src = "knct_xgb"
         elif rf_model is not None:
             raw = _rf_predict(rf_model, velo_out, ivb_out, hb_out)
@@ -328,8 +342,14 @@ def recommend_arsenal(
         action = "reshape" if already else "add"
         why_bits = [
             f"Matched to positive-RV {code} cluster {c['cluster_id']} (FB group {fb_group})",
-            f"Savant RV/100={savant_rv100:.2f}",
-            f"3″ band: IVB {ivb_out:.1f}±{band}, HB {hb_out:.1f}±{band}",
+            f"Observed Savant RV/100={savant_rv100:.2f}",
+        ]
+        if stuff_plus is not None:
+            why_bits.append(f"Stuff+ (loc-independent)={stuff_plus:.1f}")
+        if knct_rv100 is not None:
+            why_bits.append(f"Stuff runs/100={knct_rv100:.2f}")
+        why_bits += [
+            f"3″ band: IVB {ivb_out:.1f}±{band}, HB {hb_out:.1f}±{band} (+arm)",
             f"VAA band ~{c['mean_vaa']:.2f}° ± 0.5°",
         ]
         if arm_action == "Pronator" and code in ("ST", "FS", "SL"):
@@ -348,6 +368,8 @@ def recommend_arsenal(
                 "target_hb": round(hb_out, 1),
                 "target_velo": round(velo_out, 1),
                 "rv100": round(grade_rv100, 2),
+                "stuff_plus": round(stuff_plus, 1) if stuff_plus is not None else None,
+                "knct_rv100": round(knct_rv100, 2) if knct_rv100 is not None else None,
                 "savant_rv100": round(savant_rv100, 2),
                 "band_ivb": [round(ivb_out - band, 1), round(ivb_out + band, 1)],
                 "band_hb": [round(hb_out - band, 1), round(hb_out + band, 1)],

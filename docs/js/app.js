@@ -122,9 +122,15 @@ function recommend(inputs) {
     if (nearest) {
       return {
         ...p,
-        rv100: nearest.knct_rv100 != null ? nearest.knct_rv100 : nearest.rv100,
+        rv100: nearest.stuff_plus != null
+          ? nearest.stuff_plus
+          : nearest.knct_rv100 != null
+            ? nearest.knct_rv100
+            : nearest.rv100,
         savant_rv100: nearest.rv100,
-        source: nearest.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
+        knct_rv100: nearest.knct_rv100,
+        stuff_plus: nearest.stuff_plus,
+        source: nearest.stuff_plus != null || nearest.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
         cluster_id: nearest.cluster_id,
       };
     }
@@ -184,14 +190,18 @@ function recommend(inputs) {
 
     const already = existing.find((p) => NAME_TO_CODE[p.name] === code);
     const savantRv = c.rv100;
-    const gradeRv = c.knct_rv100 != null ? c.knct_rv100 : savantRv;
+    const stuffPlus = c.stuff_plus != null ? +Number(c.stuff_plus).toFixed(1) : null;
+    const knctRv = c.knct_rv100 != null ? +Number(c.knct_rv100).toFixed(2) : null;
+    const gradeRv = stuffPlus != null ? stuffPlus : knctRv != null ? knctRv : savantRv;
     const band = 1.5;
     const why = [
       `Matched to positive-RV ${code} cluster ${c.cluster_id} (FB group ${fbGroup})`,
-      `Savant RV/100=${savantRv.toFixed(2)}`,
-      `3″ band: IVB ${ivbOut.toFixed(1)}±${band}, HB ${hbOut.toFixed(1)}±${band}`,
+      `Observed Savant RV/100=${savantRv.toFixed(2)}`,
+      stuffPlus != null ? `Stuff+ (loc-independent)=${stuffPlus}` : null,
+      knctRv != null ? `Stuff runs/100=${knctRv}` : null,
+      `3″ band: IVB ${ivbOut.toFixed(1)}±${band}, HB ${hbOut.toFixed(1)}±${band} (+arm)`,
       `VAA band ~${c.mean_vaa.toFixed(2)}° ± 0.5°`,
-    ];
+    ].filter(Boolean);
     if (armAction === "Pronator" && ["ST", "FS", "SL"].includes(code)) why.push("Fits pronator arm-action guardrail");
     if (armAction === "Supinator" && ["FC", "ST", "CU"].includes(code)) why.push("Fits supinator arm-action guardrail");
 
@@ -204,12 +214,14 @@ function recommend(inputs) {
       target_ivb: +ivbOut.toFixed(1),
       target_hb: +hbOut.toFixed(1),
       target_velo: +veloOut.toFixed(1),
-      rv100: +gradeRv.toFixed(2),
+      rv100: +Number(gradeRv).toFixed(2),
+      stuff_plus: stuffPlus,
+      knct_rv100: knctRv,
       savant_rv100: +savantRv.toFixed(2),
       band_ivb: [+(ivbOut - band).toFixed(1), +(ivbOut + band).toFixed(1)],
       band_hb: [+(hbOut - band).toFixed(1), +(hbOut + band).toFixed(1)],
       comps: (c.comps || []).slice(0, 12),
-      source: c.knct_rv100 != null ? "knct_xgb" : "cluster_savant_rv100",
+      source: stuffPlus != null || knctRv != null ? "knct_xgb" : "cluster_savant_rv100",
       cluster_id: c.cluster_id,
     });
   }
@@ -374,7 +386,7 @@ function render(result) {
     gradeEl.innerHTML = result.grades
       .map(
         (g) => `<div class="card"><h3>${g.name}</h3>
-        <div class="meta">${g.velo} mph · IVB ${g.ivb} · HB ${g.hb} · grade <span class="rv">${(g.rv100 ?? 0).toFixed(2)}</span> (${gradeLabel(g.source)})</div></div>`
+        <div class="meta">${g.velo} mph · IVB ${g.ivb} · HB ${g.hb} (+arm) · Stuff+ <span class="rv">${(g.stuff_plus ?? g.rv100 ?? 0).toFixed(1)}</span> · Savant RV/100 ${(g.savant_rv100 ?? 0).toFixed(2)} (${gradeLabel(g.source)})</div></div>`
       )
       .join("");
   }
@@ -396,12 +408,14 @@ function render(result) {
           r.target_ivb != null
             ? `<div class="meta"><strong>Target:</strong> ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]</div>`
             : "";
-        const rv =
-          r.savant_rv100 != null
-            ? `<div class="meta"><strong>Savant RV/100:</strong> ${r.savant_rv100}${r.rv100 != null ? ` · <strong>Grade:</strong> ${r.rv100}` : ""} (${gradeLabel(r.source)})</div>`
-            : r.rv100 != null
-              ? `<div class="meta"><strong>Grade:</strong> ${r.rv100} (${gradeLabel(r.source)})</div>`
-              : "";
+        const rvBits = [];
+        if (r.savant_rv100 != null) rvBits.push(`<strong>Observed Savant RV/100:</strong> ${r.savant_rv100}`);
+        if (r.stuff_plus != null) rvBits.push(`<strong>Stuff+:</strong> ${r.stuff_plus}`);
+        else if (r.rv100 != null) rvBits.push(`<strong>Grade:</strong> ${r.rv100}`);
+        if (r.knct_rv100 != null) rvBits.push(`<strong>Stuff runs/100:</strong> ${r.knct_rv100}`);
+        const rv = rvBits.length
+          ? `<div class="meta">${rvBits.join(" · ")} (${gradeLabel(r.source)})</div>`
+          : "";
         return `<div class="card success"><h3>${i + 1}. ${r.action.toUpperCase()} · ${r.pitch}</h3>
           ${rv}
           <p class="why"><strong>Why:</strong> ${r.why || ""}</p>

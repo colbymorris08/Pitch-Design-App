@@ -245,10 +245,18 @@ def score_knct(centroids: list[dict], meta: dict | None) -> None:
             cats = knct_meta.get("pitch_type_categories", sorted(X["pitch_type"].unique()))
             X["pitch_type"] = pd.Categorical(X["pitch_type"], categories=cats)
         preds = reg.predict(X)
+        # KNCT label = mean(delta_run_exp|bucket) (batter +). Pitcher RV/100 and Stuff+
+        # match knctdashboard: center on league μ, then −100·(pred−μ) / Stuff+ index.
+        mu = float(knct_meta.get("league_mean_pred_rv", 0.0) or 0.0)
+        sd = float(knct_meta.get("league_sd_pred_rv", 0.0) or 0.0) or 1e-9
+        slope = float(knct_meta.get("stuff_plus_slope", 10.0) or 10.0)
         for c, p in zip(centroids, preds):
-            c["knct_pred_rv"] = float(p)
-            c["knct_rv100"] = float(-100.0 * p)
-        print(f"Scored {len(centroids)} centroids with KNCT XGB")
+            p = float(p)
+            c["knct_pred_rv"] = p
+            c["knct_rv100"] = float(-100.0 * (p - mu))  # runs prevented / 100 (pitcher +)
+            sp = 100.0 - slope * (p - mu) / sd
+            c["stuff_plus"] = float(min(160.0, max(40.0, sp)))
+        print(f"Scored {len(centroids)} centroids with KNCT XGB (μ={mu:.5f}, Stuff+ slope={slope})")
     except Exception as e:
         print(f"KNCT scoring failed ({e}) — RF/cluster fallback", file=sys.stderr)
 
@@ -354,12 +362,13 @@ def _centroid_from_group(sub: pd.DataFrame, ptype: str, lab: int) -> dict:
     comps = []
     top = sub.nlargest(12, "rv100")
     for _, r in top.iterrows():
+        # Store HB in pitcher-view (+arm) = −Savant / RHP-mirrored corpus HB
         comps.append(
             {
                 "name": str(r.get("player_name", r["pitcher"])),
                 "velo": round(float(r["mean_velo"]), 1),
                 "ivb": round(float(r["mean_ivb"]), 1),
-                "hb": round(float(r["mean_hb"]), 1),
+                "hb": round(float(-r["mean_hb"]), 1),
                 "rv100": round(float(r["rv100"]), 2),
             }
         )
