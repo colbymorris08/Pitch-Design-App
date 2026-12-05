@@ -197,8 +197,12 @@ def score_knct(centroids: list[dict], meta: dict | None) -> None:
     try:
         import xgboost as xgb
 
-        reg = xgb.XGBRegressor()
+        reg = xgb.XGBRegressor(enable_categorical=True)
         reg.load_model(str(KNCT_MODEL))
+        try:
+            reg.set_params(enable_categorical=True)
+        except Exception:
+            pass
         knct_meta = json.loads(KNCT_META.read_text()) if KNCT_META.is_file() else {}
         features = knct_meta.get(
             "features",
@@ -221,8 +225,6 @@ def score_knct(centroids: list[dict], meta: dict | None) -> None:
         med = knct_meta.get("feature_medians_for_trackman", {})
         rows = []
         for c in centroids:
-            pfx_x = c["mean_hb"] / 12.0
-            pfx_z = c["mean_ivb"] / 12.0
             row = {
                 "release_speed": c["mean_velo"],
                 "release_spin_rate": med.get("release_spin_rate", 2200),
@@ -236,27 +238,35 @@ def score_knct(centroids: list[dict], meta: dict | None) -> None:
                 "haa_deg": med.get("haa_deg", 0.0),
                 "spin_axis": med.get("spin_axis", 210.0),
                 "stand_R": 1,
-                "pitch_type": c["pitch_type"],
+                "pitch_type": str(c["pitch_type"]),
             }
-            rows.append([row.get(f, 0) for f in features])
+            rows.append(row)
         X = pd.DataFrame(rows, columns=features)
-        # pitch_type categorical
         if "pitch_type" in X.columns:
-            cats = knct_meta.get("pitch_type_categories", sorted(X["pitch_type"].unique()))
-            X["pitch_type"] = pd.Categorical(X["pitch_type"], categories=cats)
+            cats = knct_meta.get("pitch_type_categories") or sorted(X["pitch_type"].astype(str).unique())
+            X["pitch_type"] = pd.Categorical(X["pitch_type"].astype(str), categories=cats)
         preds = reg.predict(X)
-        # KNCT label = mean(delta_run_exp|bucket) (batter +). Pitcher RV/100 and Stuff+
-        # match knctdashboard: center on league μ, then −100·(pred−μ) / Stuff+ index.
+        # Label = mean(delta_run_exp|bucket) (batter +). Stuff+ matches knctdashboard /
+        # FanGraphs 100/10: Stuff+ = clip(100 − 10·z, 40, 160), z=(pred−μ)/σ.
+        # Centroids are scored as one synthetic pitch → use per-pitch σ (not bucket σ).
         mu = float(knct_meta.get("league_mean_pred_rv", 0.0) or 0.0)
-        sd = float(knct_meta.get("league_sd_pred_rv", 0.0) or 0.0) or 1e-9
+        sd = float(
+            knct_meta.get("league_sd_pred_rv_per_pitch")
+            or knct_meta.get("league_sd_pred_rv")
+            or 0.0
+        ) or 1e-9
         slope = float(knct_meta.get("stuff_plus_slope", 10.0) or 10.0)
         for c, p in zip(centroids, preds):
             p = float(p)
             c["knct_pred_rv"] = p
-            c["knct_rv100"] = float(-100.0 * (p - mu))  # runs prevented / 100 (pitcher +)
-            sp = 100.0 - slope * (p - mu) / sd
-            c["stuff_plus"] = float(min(160.0, max(40.0, sp)))
-        print(f"Scored {len(centroids)} centroids with KNCT XGB (μ={mu:.5f}, Stuff+ slope={slope})")
+            c["knct_rv100"] = float(-100.0 * (p - mu))  # runs prevented / 100 (debug)
+            z = (p - mu) / sd
+            # 100 = league avg; 90 ≈ 1 SD (slope) below avg
+            c["stuff_plus"] = float(min(160.0, max(40.0, 100.0 - slope * z)))
+        print(
+            f"Scored {len(centroids)} centroids with KNCT XGB "
+            f"(μ={mu:.5f}, σ_pitch={sd:.5f}, Stuff+ slope={slope})"
+        )
     except Exception as e:
         print(f"KNCT scoring failed ({e}) — RF/cluster fallback", file=sys.stderr)
 

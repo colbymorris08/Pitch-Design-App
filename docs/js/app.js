@@ -197,8 +197,7 @@ function recommend(inputs) {
     const why = [
       `Matched to positive-RV ${code} cluster ${c.cluster_id} (FB group ${fbGroup})`,
       `Observed Savant RV/100=${savantRv.toFixed(2)}`,
-      stuffPlus != null ? `Stuff+ (loc-independent)=${stuffPlus}` : null,
-      knctRv != null ? `Stuff runs/100=${knctRv}` : null,
+      stuffPlus != null ? `Stuff+ ${stuffPlus} (100=league avg; ~90 ≈ 1 SD below)` : null,
       `3″ band: IVB ${ivbOut.toFixed(1)}±${band}, HB ${hbOut.toFixed(1)}±${band} (+arm)`,
       `VAA band ~${c.mean_vaa.toFixed(2)}° ± 0.5°`,
     ].filter(Boolean);
@@ -409,10 +408,9 @@ function render(result) {
             ? `<div class="meta"><strong>Target:</strong> ${r.target_velo} mph · IVB ${r.target_ivb} [${r.band_ivb}] · HB ${r.target_hb} [${r.band_hb}]</div>`
             : "";
         const rvBits = [];
-        if (r.savant_rv100 != null) rvBits.push(`<strong>Observed Savant RV/100:</strong> ${r.savant_rv100}`);
         if (r.stuff_plus != null) rvBits.push(`<strong>Stuff+:</strong> ${r.stuff_plus}`);
-        else if (r.rv100 != null) rvBits.push(`<strong>Grade:</strong> ${r.rv100}`);
-        if (r.knct_rv100 != null) rvBits.push(`<strong>Stuff runs/100:</strong> ${r.knct_rv100}`);
+        else if (r.rv100 != null) rvBits.push(`<strong>Stuff+:</strong> ${r.rv100}`);
+        if (r.savant_rv100 != null) rvBits.push(`<strong>Observed Savant RV/100:</strong> ${r.savant_rv100}`);
         const rv = rvBits.length
           ? `<div class="meta">${rvBits.join(" · ")} (${gradeLabel(r.source)})</div>`
           : "";
